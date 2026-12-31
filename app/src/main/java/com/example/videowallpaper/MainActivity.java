@@ -1,11 +1,14 @@
 package com.example.videowallpaper;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.WallpaperManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -70,13 +73,41 @@ public class MainActivity extends Activity {
             toast("Pilih video dulu");
             return;
         }
-        Intent i = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
-        i.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+        // Jalur 1: langsung ke pratinjau wallpaper aplikasi ini
+        Intent direct = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
+        direct.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
                 new ComponentName(this, VideoWallpaperService.class));
+        if (tryStart(direct)) return;
+
+        // Jalur 2: daftar live wallpaper bawaan HP
+        if (tryStart(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))) {
+            toast("Pilih Video Wallpaper di daftar");
+            return;
+        }
+
+        // Jalur 3: menu wallpaper umum
+        if (tryStart(new Intent(Intent.ACTION_SET_WALLPAPER))) {
+            toast("Cari menu Live Wallpaper, lalu pilih Video Wallpaper");
+            return;
+        }
+
+        boolean feature = getPackageManager()
+                .hasSystemFeature(PackageManager.FEATURE_LIVE_WALLPAPER);
+        new AlertDialog.Builder(this)
+                .setTitle("Tidak bisa membuka pemasang wallpaper")
+                .setMessage("Screenshot pesan ini.\n\nHP: " + Build.MANUFACTURER + " " + Build.MODEL
+                        + "\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
+                        + "\nDukungan live wallpaper: " + (feature ? "ada" : "tidak ada"))
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private boolean tryStart(Intent intent) {
         try {
-            startActivity(i);
-        } catch (ActivityNotFoundException e) {
-            toast("HP ini tidak mendukung live wallpaper");
+            startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            return false;
         }
     }
 
